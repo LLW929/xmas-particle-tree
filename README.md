@@ -44,7 +44,7 @@
 
 ## 背景音乐
 
-- 默认曲目 `assets/christmas-list.flac`：Anson Seabra - Christmas List（**第三方版权音乐，仅个人非商业使用，未获授权**；详见 [DISCLAIMER.md](DISCLAIMER.md)）。换歌也可以直接改 `CONFIG.music.src`
+- 默认曲目 `assets/christmas-list.mp3`：Anson Seabra - Christmas List（**第三方版权音乐，仅个人非商业使用，未获授权**；详见 [DISCLAIMER.md](DISCLAIMER.md)）。换歌也可以直接改 `CONFIG.music.src`
 - **上传自己的歌**：底部「换歌」选一个音频（mp3/wav/flac/m4a…），文件存进浏览器 IndexedDB。只要上传过，就**只播上传的那首，默认曲目完全不出声**；点「默认」删掉上传、恢复默认曲目。两首不会同时响；点「换歌」的瞬间旧的会先停。
 - 留声机面板上方显示当前音源（「默认 · Christmas List」/「自定义 · 文件名」）；上传的曲目没有配套歌词，留声机会收起歌词只保留进度
 - 上传的歌解码失败会自动删掉记录、回退默认曲目并提示，不会卡在无声
@@ -115,7 +115,7 @@
 ├─ assets/
 │  ├─ photos/        挂树照片（作者朋友的照片，不属开源范围，可自行替换）
 │  ├─ fonts/         字体（云梦深深深几许 非商用；Noto Serif SC / Cormorant Garamond OFL）
-│  └─ christmas-list.flac  背景音乐（第三方版权，不属开源范围）
+│  └─ christmas-list.mp3  背景音乐（第三方版权，不属开源范围）
 ├─ 使用说明.txt      给收件人的使用说明
 ├─ AGENTS.md         给 AI 协作者的项目指南（项目组成 + 怎么改）
 ├─ DISCLAIMER.md     版权与免责声明（音乐 / 字体 / 照片）

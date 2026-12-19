@@ -21,7 +21,7 @@
 ├── 使用说明.txt               给收件人
 └── assets/
     ├── photos/                挂树照片 1-4、6-9.jpg（缺号自动跳过；连续缺 2 个停止探测）
-    ├── christmas-list.flac    背景音乐（Anson Seabra - Christmas List，个人使用）
+    ├── christmas-list.mp3    背景音乐（Anson Seabra - Christmas List，个人使用）
     └── fonts/
         ├── CormorantGaramond-latin.woff2        英文（可变 300-700，latin 子集，~37KB）
         ├── CormorantGaramond-Italic-latin.woff2 英文斜体
@@ -213,8 +213,8 @@ cys = Hh * (wide ? 0.43 : 0.60);  // 宽屏上移：树+礼物完整落在形态
 
 ## 10. 分发交付包（2026-12-18，含默认音乐）
 
-- **发给朋友的 zip**：`D:\AI交付\AI_Web\圣诞树礼物包.zip`（~39MB，17 个文件）：index.html、start.bat、serve.ps1、使用说明.txt、**assets/christmas-list.flac（默认音乐随包附带）**、assets/photos/*、assets/fonts/*（不含 HANDOVER.md）。解压后双击 start.bat 即播默认曲目《Christmas List》。
-- **默认音乐优先**：朋友包内带 christmas-list.flac → 正常 `mode='file'` 自动播放；仅当文件缺失才回退内置合成《平安夜》（toast：「没有找到默认曲目，已改播内置《平安夜》· 可点「换歌」上传自己的音乐」）。「换歌」上传自己的歌（IndexedDB）仍可用，「默认」可切回默认曲目。
+- **发给朋友的 zip**：`D:\AI交付\AI_Web\圣诞树礼物包.zip`（~39MB，17 个文件）：index.html、start.bat、serve.ps1、使用说明.txt、**assets/christmas-list.mp3（默认音乐随包附带）**、assets/photos/*、assets/fonts/*（不含 HANDOVER.md）。解压后双击 start.bat 即播默认曲目《Christmas List》。
+- **默认音乐优先**：朋友包内带 christmas-list.mp3 → 正常 `mode='file'` 自动播放；仅当文件缺失才回退内置合成《平安夜》（toast：「没有找到默认曲目，已改播内置《平安夜》· 可点「换歌」上传自己的音乐」）。「换歌」上传自己的歌（IndexedDB）仍可用，「默认」可切回默认曲目。
 - **start.bat 双引擎**：优先 `python -m http.server`；**没有 Python 自动用 Windows 自带 PowerShell** 跑 `serve.ps1`——核心是内嵌 C#（Add-Type 编译一次 .NET 类：TcpListener + ThreadPool 并发 + 原始流响应，仅绑 127.0.0.1，MIME 映射、URL 解码中文文件名、路径穿越 404）。**必须用 C# 核心**：纯 PowerShell 逐行解释版单线程很慢（开场 15s 拖到 27s、照片 31s 才齐）；C# 版 index 3ms / 20MB flac 77ms。端口探测/复用检测也改为 PowerShell（不再依赖 Python）。改 start.bat 保持 CRLF。
 - **验证过的四件事**：无 Python PATH 下 start.bat 正常起服务 + 页面 200 + 中文字体 200；有 Python PATH 下走 python 分支正常；Windows 自带解压 zip 中文名正常、index.html 哈希一致；解压后的朋友包 headless 实测 `music.mode='file'`、自动播放、「默认 · Christmas List」显示、0 异常。
 
@@ -249,3 +249,25 @@ cys = Hh * (wide ? 0.43 : 0.60);  // 宽屏上移：树+礼物完整落在形态
 - **CSS**：新增 `@media (min-width:821px) and (max-height:820px)`：收紧 `.ui` 上下留白，标题 `h1` 字号改为 `clamp(30px, min(5.2vw, 8.4vh), 72px)`（同时看宽和高），`.wish` 缩小行高 1.78 / 字号、`.bless` 缩小；播放器控件 `#gp-play` 34→28、歌词内边距 44→26；底部控制条按钮/间距缩小（`min-height:34px`）；`shape-bar`/`xmas-corner` 底距上提。手机端（≤700px/≤820px 宽）逻辑不变。
 - **JS `gpLayout()` 重写**：去掉 `Math.max(180,…)` 保底，按 `bless.bottom+10` 到 `footer.top-10` 的真实剩余空间 `room` 分配 `留声机 + 控件 + 曲目行 + 歌词`；`room<84` 隐藏播放器，`room<150` 收起歌词只留缩小留声机+控制条；其余歌词约 52%（≥56px）、留声机缩放 clamp(0.30~0.50)，总高严格 ≤ room。开场 `INTRO.done` 时先让 `.bless` 落定再 `gpReposition()` 后 `gpDrop()`，消除 14px 位置偏移。
 - **审计结果**（headless 实测 1920×1080 / 1680×1050 / 1536×864 / 1440×900 / 1440×800 / 1366×768 / 1366×650 / 1280×800 / 1280×720 / 1280×600 / 1100×650 / 1024×640 / 960×600 / 900×560 / 850×520）：全部 `oob=[]`、`overlaps=[]`，底部控制条单行；1280×720 截图确认构图正常、结尾信纸完整可见。`start.bat` v35。
+
+---
+
+## 16. 2026-12-19 性能优化（WebGL 粒子层 + 资源瘦身，v37）
+
+- **WebGL 粒子层**：树粒子（`pts`，7500+）不再逐颗 `drawImage`，改为渲染到离屏 WebGL 画布
+  （`ensureGL()`，软圆点 shader，加性混合），再在 `drawTree()` 原图层位置用 `ctx.drawImage(glCv)` 合成回主 2D 画布 ——
+  图层顺序 / 混合模式 / 后续 2D 特效全部不变。WebGL 不可用或上下文丢失（`webglcontextlost`）→ `glReady=false` 自动回退原 2D 路径。
+  星芒（`spark`，38 颗）仍在合成后用 2D 补画十字，视觉一致。
+- **无分配投影**：新增 `projectOut()`（结果写 `_pjX/_pjY/_pjSf`），树 / 雪两个热循环不再每帧创建上万个小数组，消除 GC 停顿。
+- **星空**改精灵贴图（原 170 次 `arc()+fill()`）；**地面径向渐变**缓存；**极光离屏层**改为隔帧重绘（≈30fps，主画布仍每帧叠加缓存）。
+- **DPR 上限 2 → 1.5**；自适应渲染分辨率保底 0.8 → 0.65。
+- **字体子集化**：`NotoSerifSC-VF.ttf` 24MB → **899KB**、`云梦深深深几许.ttf` 3.5MB → **417KB**
+  （覆盖页面与项目文档全部字符 + ASCII / 常用中文标点；缺失的只有 emoji 等符号，本来也靠系统字体渲染）。
+- **音乐**：`christmas-list.flac`（19.5MB）→ `christmas-list.mp3` 192kbps（**4.7MB**），`CONFIG.music.src` 与文档引用已同步。
+- 首屏资源总量约 **44MB → ~6MB**。
+- ⚠️ 以后改文案（信件 / 歌词 / 标题）若出现**方框缺字**，说明新字符不在字体子集里，按需重新生成：
+  ```
+  pyftsubset assets/fonts/NotoSerifSC-VF.ttf --text-file=chars.txt --output-file=NotoSerifSC-VF.ttf --layout-features=* --name-IDs=*
+  ```
+  （`chars.txt` 为 UTF-8，写上要显示的全部字符；云梦同理。原始完整字体可用 git 历史里 v37 之前的版本恢复。）
+- 实测（headless + 软件渲染，1440×900，同机对比）：**48 fps → 91 fps**；有 GPU 的真实浏览器提升更大，且会稳定在 60fps 上限。

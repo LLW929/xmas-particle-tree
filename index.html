@@ -1675,6 +1675,19 @@
     return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
   }
 
+  /* 颜色 → 0..1 RGB（WebGL 顶点用），带缓存，避免每帧解析字符串 */
+  const rgbCache = new Map();
+  function hexToRgb01(hex) {
+    let v = rgbCache.get(hex);
+    if (v) return v;
+    let h = hex.replace('#', '');
+    if (h.length === 3) h = h.split('').map(c => c + c).join('');
+    const n = parseInt(h, 16);
+    v = [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+    rgbCache.set(hex, v);
+    return v;
+  }
+
   function getSprite(hex) {
     let c = sprites.get(hex);
     if (c) return c;
@@ -1844,7 +1857,7 @@
       }
     },
     /* 背景音乐：src 留空或文件缺失时回退到内置合成旋律；autostart=false 时默认静音，点「音乐」才播 */
-    music: { src: 'assets/christmas-list.flac', volume: 0.6, fadeMs: 800, autostart: true, bell: true },
+    music: { src: 'assets/christmas-list.mp3', volume: 0.6, fadeMs: 800, autostart: true, bell: true },
     /* 默认曲目 = 用户自备：Anson Seabra - Christmas List（个人使用） */
     /* 树上照片：1.jpg、2.jpg…；endIndex=0 时自动探测 */
     photos: { basePath: 'assets/photos/', startIndex: 1, endIndex: 0, maxProbe: 24, ext: '.jpg' }
@@ -3318,8 +3331,9 @@
       const hy0 = 13 * Math.cos(hu) - 5 * Math.cos(2 * hu) - 2 * Math.cos(3 * hu) - Math.cos(4 * hu);
       const hk = Math.random() < 0.42 ? 0.25 + Math.random() * 0.5 : 0.9 + Math.random() * 0.14;
       const ringR = keep ? 0 : 1.52 + rr * Math.cos(rt);
+      const _rgb = hexToRgb01(color);
       pts.push({
-        x, y, z, c: color, s: size, k: kind, ph, t, img: getSprite(color),
+        x, y, z, c: color, s: size, k: kind, ph, t, img: getSprite(color), cr: _rgb[0], cg: _rgb[1], cb: _rgb[2],
         sx: rand(-4, 4),
         sy: rand(-2.5, 3.2),
         sz: rand(-3, 3),
@@ -3467,12 +3481,13 @@
     canvas.width = Math.max(1, Math.round(W * rs));
     canvas.height = Math.max(1, Math.round(Hh * rs));
     ctx.setTransform(rs, 0, 0, rs, 0, 0);
+    if (glReady) resizeGL();               // WebGL 粒子层跟随主画布分辨率
     initCodeRain(false);   // 画布/分辨率变化时只重建缓存，不重复序列化 DOM
   }
 
   let sceneBuildW = 0, sceneBuildH = 0;
   function resize() {
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    dpr = Math.min(window.devicePixelRatio || 1, 1.5);   // 上限 1.5：高 DPI 屏像素量直接砍 44%，肉眼几乎无差
     const nextW = canvas.clientWidth;
     const nextH = canvas.clientHeight;
     const resized = nextW !== W || nextH !== Hh;
@@ -3522,6 +3537,23 @@
     return [cxs + x1 * pk * sf, cys - y1 * pk * sf, zc, sf];
   }
 
+  /* 无分配版投影：热循环（树 7500+ 粒子 / 雪 420 颗）每帧调用上万次，
+     原版每次返回新数组会造成大量 GC 停顿 → 结果写进模块级变量。 */
+  let _pjX = 0, _pjY = 0, _pjZ = 0, _pjSf = 1;
+  function projectOut(x, y, z) {
+    const x1 = x * cosYaw - z * sinYaw;
+    const z1 = x * sinYaw + z * cosYaw;
+    const y1 = y * cosPitch - z1 * sinPitch;
+    const z2 = y * sinPitch + z1 * cosPitch;
+    const zc = z2 + CAM;
+    const sf = CAM / zc;
+    const pk = ppu * INTRO.camK;
+    _pjX = cxs + x1 * pk * sf;
+    _pjY = cys - y1 * pk * sf;
+    _pjZ = zc;
+    _pjSf = sf;
+  }
+
   /* ---------- 绘制 ---------- */
   function drawBackdrop(t) {
     ctx.globalCompositeOperation = 'source-over';
@@ -3545,6 +3577,7 @@
   const AUR_W = 320, AUR_H = 180;
   let auroraDim = 1;      // 压暗系数（文字成形/信纸展示时平滑降低）
   let auroraTex = null;   // 预烘焙光幕纹理：每种颜色一张 96×160 竖向细丝（上下渐隐）
+  let auroraReady = false;// 离屏光幕已有可用内容
   function buildAuroraTex() {
     auroraTex = CONFIG.aurora.colors.map((c, li) => {
       const T = document.createElement('canvas');
@@ -3574,6 +3607,17 @@
     if (ending.st === 'letterUp' || ending.st === 'hold' || ending.st === 'letterDown') dimT = A.dimLetter;
     else if (!INTRO.done && (INTRO.phase === 'text' || INTRO.phase === 'hold' || INTRO.phase === 'out')) dimT = A.dimForm;
     auroraDim += (dimT - auroraDim) * Math.min(1, dt * 3);
+
+    // 离屏光幕改为约 30fps 重绘（隔帧），主画布仍每帧叠加缓存结果：观感几乎不变，CPU 减半
+    if (auroraReady && (frameN & 1)) {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = A.alpha * (0.86 + 0.14 * Math.sin(t * 0.3)) * auroraDim;
+      ctx.drawImage(auroraCv, 0, 0, W, Hh * 0.58);
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+      return;
+    }
+    auroraReady = true;
 
     const g = auroraCtx;
     g.globalCompositeOperation = 'source-over';
@@ -3648,15 +3692,15 @@
   }
 
   function drawStars(t) {
-    const tint = theme.accent;
+    // 用预烘焙精灵代替逐颗 arc()+fill()：170 次路径光栅化 → 170 次贴图，弱 GPU 上明显更快
+    const spWarm = getSprite(theme.accent), spCold = getSprite('#e8e4ff');
+    const sky = clamp(INTRO.skyA * 1.25, 0, 1);
     for (let i = 0; i < stars.length; i++) {
       const s = stars[i];
       const tw = reduced.matches ? 0.8 : 0.55 + 0.45 * Math.sin(t * s.sp + s.ph);
-      ctx.globalAlpha = (0.28 + 0.55 * tw) * clamp(INTRO.skyA * 1.25, 0, 1);
-      ctx.fillStyle = s.warm ? tint : '#e8e4ff';
-      ctx.beginPath();
-      ctx.arc(s.x * W, s.y * Hh, s.r * (0.8 + 0.4 * tw), 0, TAU);
-      ctx.fill();
+      ctx.globalAlpha = (0.28 + 0.55 * tw) * sky;
+      const r = s.r * (0.8 + 0.4 * tw) * 2.6;
+      ctx.drawImage(s.warm ? spWarm : spCold, s.x * W - r, s.y * Hh - r, r * 2, r * 2);
     }
   }
 
@@ -3672,16 +3716,21 @@
     }
   }
 
+  let groundGrad = null, groundGradKey = '';
   function drawGround() {
     const groundY = cys + (0.075 - (BOT - 0.58)) * ppu;
     ctx.save();
     ctx.translate(cxs, groundY);
     ctx.scale(1, 0.26);
-    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, ppu * 1.85);
-    g.addColorStop(0, rgba(theme.accent, 0.17));
-    g.addColorStop(0.5, rgba(theme.accent, 0.05));
-    g.addColorStop(1, rgba(theme.accent, 0));
-    ctx.fillStyle = g;
+    const gk = theme.accent + '|' + ppu.toFixed(1) + '|' + groundY.toFixed(1);
+    if (!groundGrad || gk !== groundGradKey) {
+      groundGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, ppu * 1.85);
+      groundGrad.addColorStop(0, rgba(theme.accent, 0.17));
+      groundGrad.addColorStop(0.5, rgba(theme.accent, 0.05));
+      groundGrad.addColorStop(1, rgba(theme.accent, 0));
+      groundGradKey = gk;
+    }
+    ctx.fillStyle = groundGrad;
     ctx.globalAlpha = INTRO.grow * (0.2 + 0.8 * INTRO.grow);
     ctx.beginPath();
     ctx.arc(0, 0, ppu * 1.85, 0, TAU);
@@ -3693,7 +3742,8 @@
     const sp = getSprite('#ffffff');
     for (let i = 0; i < snow.length; i++) {
       const p = snow[i];
-      const [sx, sy, , sf] = project(p.x, p.y, p.z);
+      projectOut(p.x, p.y, p.z);
+      const sx = _pjX, sy = _pjY, sf = _pjSf;
       if ((sf > 1.0) !== front) continue;         // 以 z=0 为界分前后景
       const d = p.s * ppu * sf * 5.5;
       const a = (0.20 + 0.34 * (0.5 + 0.5 * Math.sin(t * 0.9 + p.ph))) * clamp(INTRO.skyA, 0, 1);
@@ -3721,9 +3771,84 @@
     }
   }
 
+  /* ---------- WebGL 粒子渲染层 ----------
+     7500+ 树粒子由 GPU 单次 draw call 绘制到离屏 WebGL 画布，再在原来 drawTree 的同一图层
+     位置用 drawImage 合成回主 2D 画布 —— 图层顺序 / 混合模式 / 后续 2D 特效全部不变。
+     WebGL 不可用（老设备、被禁用、上下文丢失）时自动回退到原 Canvas 2D 路径。 */
+  let glCv = null, glCtx = null, glProg = null, glBuf = null;
+  let glData = null, glCount = 0;
+  let sparkBuf = new Float32Array(0), sparkN = 0;   // WebGL 路径下补画的星芒十字（每颗 5 个数）
+  let glLocPos = -1, glLocSize = -1, glLocColor = -1, glLocRes = null;
+  let glReady = false, glTried = false;
+  const GL_FLOATS = 7;                 // 每顶点：x, y, size, r, g, b, a
+
+  function resizeGL() {
+    if (!glReady) return;
+    glCv.width = canvas.width;
+    glCv.height = canvas.height;
+    glCtx.viewport(0, 0, glCv.width, glCv.height);
+  }
+
+  function ensureGL() {
+    if (glTried) return glReady;
+    glTried = true;
+    try {
+      glCv = document.createElement('canvas');
+      glCv.width = canvas.width;
+      glCv.height = canvas.height;
+      const opts = { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true };
+      glCtx = glCv.getContext('webgl', opts) || glCv.getContext('experimental-webgl', opts);
+      if (!glCtx) return false;
+      const vs = 'attribute vec2 aPos; attribute float aSize; attribute vec4 aColor; uniform vec2 uRes; varying vec4 vColor;' +
+        'void main(){ gl_Position = vec4(aPos.x / uRes.x * 2.0 - 1.0, 1.0 - aPos.y / uRes.y * 2.0, 0.0, 1.0);' +
+        ' gl_PointSize = aSize; vColor = aColor; }';
+      const fs = 'precision mediump float; varying vec4 vColor;' +
+        'void main(){ vec2 d2 = gl_PointCoord - vec2(0.5); float d = length(d2) * 2.0;' +
+        ' if (d > 1.0) discard;' +
+        ' float a = mix(1.0, 0.42, smoothstep(0.22, 0.38, d));' +
+        ' a = mix(a, 0.09, smoothstep(0.38, 0.66, d));' +
+        ' a = mix(a, 0.0, smoothstep(0.66, 1.0, d));' +
+        ' gl_FragColor = vec4(vColor.rgb * vColor.a * a, vColor.a * a); }';
+      const mkShader = (type, src) => {
+        const s = glCtx.createShader(type);
+        glCtx.shaderSource(s, src);
+        glCtx.compileShader(s);
+        if (!glCtx.getShaderParameter(s, glCtx.COMPILE_STATUS)) throw new Error(glCtx.getShaderInfoLog(s) || 'shader compile failed');
+        return s;
+      };
+      glProg = glCtx.createProgram();
+      glCtx.attachShader(glProg, mkShader(glCtx.VERTEX_SHADER, vs));
+      glCtx.attachShader(glProg, mkShader(glCtx.FRAGMENT_SHADER, fs));
+      glCtx.linkProgram(glProg);
+      if (!glCtx.getProgramParameter(glProg, glCtx.LINK_STATUS)) throw new Error(glCtx.getProgramInfoLog(glProg) || 'program link failed');
+      glLocPos = glCtx.getAttribLocation(glProg, 'aPos');
+      glLocSize = glCtx.getAttribLocation(glProg, 'aSize');
+      glLocColor = glCtx.getAttribLocation(glProg, 'aColor');
+      glLocRes = glCtx.getUniformLocation(glProg, 'uRes');
+      glBuf = glCtx.createBuffer();
+      glCtx.useProgram(glProg);
+      glCtx.disable(glCtx.DEPTH_TEST);
+      glCtx.enable(glCtx.BLEND);
+      glCtx.blendFunc(glCtx.ONE, glCtx.ONE);      // 原 2D 用 'lighter' → 加性混合
+      glCtx.clearColor(0, 0, 0, 0);
+      glCv.addEventListener('webglcontextlost', e => { e.preventDefault(); glReady = false; }, false);
+      glCtx.viewport(0, 0, glCv.width, glCv.height);
+      glReady = true;
+    } catch (err) {
+      console.warn('WebGL 粒子层初始化失败，回退到 Canvas 2D：', err);
+      glReady = false;
+    }
+    return glReady;
+  }
+
   let COLD_IMG = null;
   function drawTree(t, dt) {
     if (!COLD_IMG) COLD_IMG = getSprite('#cfe4ff');
+    const useGL = ensureGL();
+    if (useGL && (!glData || glData.length < pts.length * GL_FLOATS)) glData = new Float32Array(pts.length * GL_FLOATS);
+    glCount = 0;
+    sparkN = 0;
+    const glScale = dpr * renderQ;       // CSS px → WebGL 设备像素
     const grow = INTRO.grow;
     const k = Math.min(1, dt * 3.2);
     const burstE = burstEnv();   // 能量爆发包络（手掌触发照片墙时）
@@ -3807,7 +3932,8 @@
         }
       }
 
-      const [sx, sy, , sf] = project(px, py, pz);
+      projectOut(px, py, pz);
+      const sx = _pjX, sy = _pjY, sf = _pjSf;
 
       let a;
       let size = p.s;
@@ -3847,27 +3973,91 @@
       if (burstE > 0.001) a *= 1 - 0.28 * burstE;   // 爆发时中心更通透
       ctx.globalAlpha = clamp(a, 0, 1);
 
-      const sprite = p.img || getSprite(p.c);
-
       const d = size * ppu * sf * 4.8;
-      const alphaBase = clamp(ctx.globalAlpha, 0, 1);
+      const alphaBase = clamp(a, 0, 1);
       const litM = INTRO.lit;      // 0 冷白 → 1 主题色（只在 0.38~0.62 交叉带双画）
-      if (litM < 0.62) {
-        ctx.globalAlpha = alphaBase * clamp((0.62 - litM) / 0.24, 0, 1);
-        ctx.drawImage(COLD_IMG, sx - d / 2, sy - d / 2, d, d);
-      }
-      if (litM > 0.38) {
-        ctx.globalAlpha = alphaBase * clamp((litM - 0.38) / 0.24, 0, 1);
-        ctx.drawImage(sprite, sx - d / 2, sy - d / 2, d, d);
-      }
 
-      if (p.k === 'spark') {
+      if (useGL) {
+        // GPU 路径：冷白/主题色按原交叉权重混成一个顶点颜色（等价于原来两次加性叠画）
+        const wC = litM < 0.62 ? clamp((0.62 - litM) / 0.24, 0, 1) : 0;
+        const wW = litM > 0.38 ? clamp((litM - 0.38) / 0.24, 0, 1) : 0;
+        const o = glCount * GL_FLOATS;
+        glData[o] = sx * glScale;
+        glData[o + 1] = sy * glScale;
+        glData[o + 2] = (d > 0.6 ? d : 0.6) * glScale;
+        glData[o + 3] = 0.812 * wC + p.cr * wW;
+        glData[o + 4] = 0.894 * wC + p.cg * wW;
+        glData[o + 5] = 1.000 * wC + p.cb * wW;
+        glData[o + 6] = alphaBase;
+        glCount++;
+        // 四角星芒保留原 2D 十字（仅 38 颗）：合成后单独补画，视觉一致
+        if (p.k === 'spark') {
+          if ((sparkN + 1) * 5 > sparkBuf.length) {
+            const nb = new Float32Array(Math.max(64, (sparkN + 1) * 10));
+            if (sparkBuf.length) nb.set(sparkBuf);
+            sparkBuf = nb;
+          }
+          const so = sparkN * 5;
+          sparkBuf[so] = i; sparkBuf[so + 1] = sx; sparkBuf[so + 2] = sy; sparkBuf[so + 3] = d; sparkBuf[so + 4] = alphaBase;
+          sparkN++;
+        }
+      } else {
+        const sprite = p.img || getSprite(p.c);
         ctx.globalAlpha = alphaBase;
-        const L = d * 1.05 * (reduced.matches ? 1 : 0.85 + 0.15 * Math.sin(t * 2.2 + p.ph));
+        if (litM < 0.62) {
+          ctx.globalAlpha = alphaBase * clamp((0.62 - litM) / 0.24, 0, 1);
+          ctx.drawImage(COLD_IMG, sx - d / 2, sy - d / 2, d, d);
+        }
+        if (litM > 0.38) {
+          ctx.globalAlpha = alphaBase * clamp((litM - 0.38) / 0.24, 0, 1);
+          ctx.drawImage(sprite, sx - d / 2, sy - d / 2, d, d);
+        }
+        if (p.k === 'spark') {
+          ctx.globalAlpha = alphaBase;
+          const L = d * 1.05 * (reduced.matches ? 1 : 0.85 + 0.15 * Math.sin(t * 2.2 + p.ph));
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.rotate(reduced.matches ? 0 : t * 0.22 + p.ph);
+          ctx.strokeStyle = rgba(p.c, 0.85);
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(-L, 0); ctx.lineTo(L, 0);
+          ctx.moveTo(0, -L); ctx.lineTo(0, L);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+
+    if (useGL) {
+      if (glCv.width !== canvas.width || glCv.height !== canvas.height) resizeGL();
+      if (glCount > 0) {
+        glCtx.clear(glCtx.COLOR_BUFFER_BIT);
+        glCtx.useProgram(glProg);
+        glCtx.uniform2f(glLocRes, glCv.width, glCv.height);
+        glCtx.bindBuffer(glCtx.ARRAY_BUFFER, glBuf);
+        glCtx.bufferData(glCtx.ARRAY_BUFFER, glData.subarray(0, glCount * GL_FLOATS), glCtx.DYNAMIC_DRAW);
+        glCtx.enableVertexAttribArray(glLocPos);
+        glCtx.enableVertexAttribArray(glLocSize);
+        glCtx.enableVertexAttribArray(glLocColor);
+        glCtx.vertexAttribPointer(glLocPos, 2, glCtx.FLOAT, false, GL_FLOATS * 4, 0);
+        glCtx.vertexAttribPointer(glLocSize, 1, glCtx.FLOAT, false, GL_FLOATS * 4, 8);
+        glCtx.vertexAttribPointer(glLocColor, 4, glCtx.FLOAT, false, GL_FLOATS * 4, 12);
+        glCtx.drawArrays(glCtx.POINTS, 0, glCount);
+      }
+      ctx.globalAlpha = 1;
+      ctx.drawImage(glCv, 0, 0, W, Hh);
+
+      // 补画四角星芒十字（保真）
+      for (let si = 0; si < sparkN; si++) {
+        const so = si * 5;
+        const sp = pts[sparkBuf[so] | 0];
+        const L = sparkBuf[so + 3] * 1.05 * (reduced.matches ? 1 : 0.85 + 0.15 * Math.sin(t * 2.2 + sp.ph));
+        ctx.globalAlpha = sparkBuf[so + 4];
         ctx.save();
-        ctx.translate(sx, sy);
-        ctx.rotate(reduced.matches ? 0 : t * 0.22 + p.ph);
-        ctx.strokeStyle = rgba(p.c, 0.85);
+        ctx.translate(sparkBuf[so + 1], sparkBuf[so + 2]);
+        ctx.rotate(reduced.matches ? 0 : t * 0.22 + sp.ph);
+        ctx.strokeStyle = rgba(sp.c, 0.85);
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(-L, 0); ctx.lineTo(L, 0);
@@ -3895,8 +4085,8 @@
     // 自适应渲染分辨率：持续掉帧（>38ms）才逐级降低像素密度（保底 0.8），流畅后自动恢复
     if (dtEma > 38) slowAcc += dt;
     else slowAcc = Math.max(0, slowAcc - dt * 0.5);
-    if (slowAcc > 1.6 && renderQ > 0.8) {
-      renderQ = Math.max(0.8, renderQ - 0.1);
+    if (slowAcc > 1.6 && renderQ > 0.65) {
+      renderQ = Math.max(0.65, renderQ - 0.1);
       slowAcc = 0;
       applyRenderScale();
     }

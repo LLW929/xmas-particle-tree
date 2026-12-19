@@ -21,7 +21,7 @@ serve.ps1             无 Python 时的 PowerShell 内置静态服务器（仅 1
 assets/
   photos/             挂树/照片墙照片（1.jpg、2.jpg… 连续编号，连续缺 2 张自动停止探测）
   fonts/              云梦深深深几许.ttf（中文主字体）、NotoSerifSC-VF.ttf（中文回退）、Cormorant Garamond（英文）
-  christmas-list.flac 默认背景音乐（文件缺失自动回退内置合成《平安夜》）
+  christmas-list.mp3 默认背景音乐（文件缺失自动回退内置合成《平安夜》）
 HANDOVER.md           技术交接文档（改前必读）
 AGENTS.md             本文件
 DISCLAIMER.md         版权与免责声明
@@ -60,7 +60,7 @@ LICENSE               MIT（仅覆盖源代码，assets 不覆盖）
 | 想改什么 | 怎么做 |
 | --- | --- |
 | **换照片** | 替换 `assets/photos/` 里的 `1.jpg`、`2.jpg`…（JPG，建议长边 1000–2000px，连续编号）；换完清 EXIF；数量超 6 张可改 `CONFIG.images.max` / `CONFIG.wall.max` |
-| **换背景音乐** | 替换 `assets/christmas-list.flac`（或改 `CONFIG.music.src` 指向新文件）；也可以直接删掉文件 → 自动播内置合成《平安夜》；页面底部「换歌」是给访客上传自己本地歌的（IndexedDB，不上传服务器） |
+| **换背景音乐** | 替换 `assets/christmas-list.mp3`（或改 `CONFIG.music.src` 指向新文件）；也可以直接删掉文件 → 自动播内置合成《平安夜》；页面底部「换歌」是给访客上传自己本地歌的（IndexedDB，不上传服务器） |
 | **改标题/祝福/称呼** | 搜索 `小燕` 全部定位：`<title>`、`<h1>`、`.bless`、旧的开始界面残留文案、`CONFIG.intro.text1 / text2`、`CONFIG.ending.letter.paras / sign / date` |
 | **改结尾信件** | `CONFIG.ending.letter`（`paras[]` 段落数组、`sign` 落款、`date` 日期）；信封收件人 `CONFIG.ending.envelope.recipient`（留空不显示）；信封配色 `CONFIG.ending.envelopeTone`（`wine` / `cream`） |
 | **改字体** | `index.html` 顶部 `@font-face` 与 `:root` 的 `--font-display / --font-body / --font-latin` 字体栈；中文主字体是 `YunMeng`（云梦，非商用），缺字回退 `Noto Serif SC`；**不要加回 Google Fonts `<link>`**（国内直连会被卡住，字体已本地化） |
@@ -84,6 +84,7 @@ LICENSE               MIT（仅覆盖源代码，assets 不覆盖）
    - 更多回归项见 `HANDOVER.md` 的「回归验证清单」。
 8. **第三方资源红线**：`assets/` 里的音乐（Anson Seabra - Christmas List）与 `云梦深深深几许` 字体是第三方版权内容，**非商用、未获再分发授权**。如果你是在做 fork / 给别人部署，请提醒使用者按 [DISCLAIMER.md](DISCLAIMER.md) 替换或删除，不要在声明里把版权说成自己的。
 9. 遇到含糊需求：优先查 `HANDOVER.md` 的「已知坑」和「CONFIG 速查」，里面记录了几乎所有历史踩坑。
+10. **字体已子集化**（2026-12-19 性能瘦身）：`assets/fonts/` 里两个中文字体只保留了页面当前用到的字符。改文案后若出现**方框缺字**，用 `pyftsubset` 按新字符重新生成子集（命令见 `HANDOVER.md` §16）。
 
 ## 5. 参考与致谢
 
