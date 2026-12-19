@@ -113,11 +113,14 @@
 ├─ start.bat         一键启动本地服务并打开 Edge
 ├─ serve.ps1         无 Python 时的内置小型静态服务器
 ├─ assets/
-│  ├─ photos/        挂树照片（私人照片，不属开源范围）
+│  ├─ photos/        挂树照片（作者朋友的照片，不属开源范围，可自行替换）
 │  ├─ fonts/         字体（云梦深深深几许 非商用；Noto Serif SC / Cormorant Garamond OFL）
 │  └─ christmas-list.flac  背景音乐（第三方版权，不属开源范围）
 ├─ 使用说明.txt      给收件人的使用说明
-└─ HANDOVER.md       技术交接文档
+├─ AGENTS.md         给 AI 协作者的项目指南（项目组成 + 怎么改）
+├─ DISCLAIMER.md     版权与免责声明（音乐 / 字体 / 照片）
+├─ HANDOVER.md       技术交接文档
+└─ 开源与换图交接.md  开源与换图操作清单
 ```
 
 ## 开源协议
