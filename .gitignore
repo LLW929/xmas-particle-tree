@@ -1,0 +1,13 @@
+# 系统 / 编辑器
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# 备份与压缩包
+backup/
+*.zip
+*.log
+
+# Office 临时锁文件
+~$*
