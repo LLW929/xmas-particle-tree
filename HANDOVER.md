@@ -271,3 +271,33 @@ cys = Hh * (wide ? 0.43 : 0.60);  // 宽屏上移：树+礼物完整落在形态
   ```
   （`chars.txt` 为 UTF-8，写上要显示的全部字符；云梦同理。原始完整字体可用 git 历史里 v37 之前的版本恢复。）
 - 实测（headless + 软件渲染，1440×900，同机对比）：**48 fps → 91 fps**；有 GPU 的真实浏览器提升更大，且会稳定在 60fps 上限。
+
+---
+
+## 17. 2026-12-19 内置个性化设置（右上角齿轮，v38）
+
+- **目的**：开源后任何下载者不改代码就能把贺卡改成送给自己想送的人。
+- **UI**：`#gear-toggle`（右上角）→ `#settings-panel`（右侧滑出，遮罩 `#settings-mask`），三个页签：
+  - 图片：默认照片缩略图（1–10 探测）逐张「隐藏/恢复」、全部隐藏/恢复；上传自己的图片（IndexedDB）；删除/清空上传；「应用并刷新」。
+  - 信件：正文 textarea（可增删段落）、落款、日期、收件人；保存即时重建 `#letter-body` / `#letter-sign` / `#env-front-content`。
+  - 文案：主标题称呼/强调词、`#bless`、`.eyebrow`、`CONFIG.intro.text1/text2`、`document.title`。
+- **存储**：文案 `localStorage['noel-custom-v1']`；图片 `IndexedDB：noel-media / custom / photos`（数组记录 `{id,name,dataUrl}`）。
+- **生效时机**：`loadUserSettings()` + `applyUserSettings()` 在 CONFIG 定义后立即执行（早于 `initEnding()`），保证开场文字与信件都用自定义值。
+- **照片优先级**（`loadFolderPhotos`）：`window.__XMT_BUNDLE__.photos` → 设置里上传的图片 → 默认 `assets/photos/`（跳过 `hidden` / `hideAllDefaults`）。隐藏项不算「缺号」。
+- **导出定制版**（`exportCustomBundle`）：fetch `index.html` 源文件 → 字体（4 个）与音乐转 dataURL 内联 → 打包设置与上传图片 → 注入 `<script>window.__XMT_BUNDLE__=…</script>` → 下载 `雪夜粒子圣诞树-定制.html`。实测约 **8.7MB**，可独立双击打开。
+- **定制版优先级**：默认值 ← `BUNDLE.settings` ← `localStorage`（用户后改的本地设置仍生效）。
+- **调试钩子**：`window.__noel.settings = { value, save(s), reset(), exportBundle(), open() }`。
+- ⚠️ 键盘快捷键（方向键/数字键/Esc）已加输入框守卫：在设置面板输入时不触发页面操作。
+- 实测（headless CDP）：改标题/祝福即时生效、信件段落实时重建、导出 8.66MB、bundle 定制内容与照片生效、上传图片替换默认、全部隐藏后照片 0 张、0 异常。`start.bat` v38。
+
+---
+
+## 18. 2026-12-19 消除照片加载卡顿尖峰（v39）
+
+- **原因**：`paintCard` 在 clip 区域使用 `ctx.filter = 'saturate(.82) brightness(.96)'`，6 张 720×620 卡片 + 缩略图在照片加载时一次性烘焙，主线程出现约 **291ms** 的长任务（也是启动时唯一能感知的卡顿）。
+- **改法**：
+  1. 缩略图去掉 `ctx.filter`（改为暖色叠加 + 暗角，观感基本一致），尺寸 256→192；
+  2. 大卡片不再在 `addPhoto()` 里同步画：保存 `srcImg/cardW/cardH`，进 `cardQueue`，由定时泵每 80ms 烘一张（`paintCardFor / ensureCard / pumpCardQueue`）；打开大图或照片墙时 `ensureCard` 兜底同步画；
+  3. 卡片分辨率 720×620 → 640×560（实际显示最大 560 CSS px，仍有余量）。
+- **连带改动**：`stepPhoto` 的可达判断由「有 card」改为「有照片」；`ensureWallCards` 仍只收集已就绪的卡片，随泵完成自动补齐。
+- **实测**：照片加载期间 `PerformanceObserver(longtask)` **0 条 >50ms**；6 张卡片约 0.5s 内全部就绪；大图 / 照片墙 / 设置面板 0 异常。`start.bat` v39。

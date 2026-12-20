@@ -64,7 +64,7 @@ echo   关闭本窗口即停止服务。
 echo.
 
 rem 后台等端口就绪（最多 15 秒）再开浏览器，避免抢跑
-start "" powershell -NoProfile -WindowStyle Hidden -Command "for($i=0;$i -lt 60;$i++){ try { $null = Invoke-WebRequest -UseBasicParsing 'http://127.0.0.1:%PORT%/' -TimeoutSec 1 -ErrorAction Stop; break } catch { Start-Sleep -Milliseconds 250 } }; if ('%EDGE%' -ne '' -and (Test-Path '%EDGE%')) { Start-Process -FilePath '%EDGE%' -ArgumentList @('--autoplay-policy=no-user-gesture-required','--user-data-dir=%EDGE_PROFILE%','--no-first-run','--no-default-browser-check','http://localhost:%PORT%/?v=37') } else { Start-Process 'http://localhost:%PORT%/?v=37' }"
+start "" powershell -NoProfile -WindowStyle Hidden -Command "for($i=0;$i -lt 60;$i++){ try { $null = Invoke-WebRequest -UseBasicParsing 'http://127.0.0.1:%PORT%/' -TimeoutSec 1 -ErrorAction Stop; break } catch { Start-Sleep -Milliseconds 250 } }; if ('%EDGE%' -ne '' -and (Test-Path '%EDGE%')) { Start-Process -FilePath '%EDGE%' -ArgumentList @('--autoplay-policy=no-user-gesture-required','--user-data-dir=%EDGE_PROFILE%','--no-first-run','--no-default-browser-check','http://localhost:%PORT%/?v=39') } else { Start-Process 'http://localhost:%PORT%/?v=39' }"
 
 if defined PY (
   %PY% -m http.server %PORT% --bind 127.0.0.1
@@ -80,9 +80,9 @@ exit /b 0
 rem ---------- 复用已有服务，直接开浏览器 ----------
 :open_browser
 if defined EDGE (
-  start "" "%EDGE%" --autoplay-policy=no-user-gesture-required --user-data-dir="%EDGE_PROFILE%" --no-first-run --no-default-browser-check "http://localhost:%PORT%/?v=37"
+  start "" "%EDGE%" --autoplay-policy=no-user-gesture-required --user-data-dir="%EDGE_PROFILE%" --no-first-run --no-default-browser-check "http://localhost:%PORT%/?v=39"
 ) else (
-  start "" "http://localhost:%PORT%/?v=37"
+  start "" "http://localhost:%PORT%/?v=39"
 )
 popd
 exit /b 0

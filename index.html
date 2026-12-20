@@ -216,6 +216,69 @@
     pointer-events:none;min-width:150px;
   }
   .debug b{color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
+  /* ---------- 个性化设置：右上角齿轮 + 侧边面板 ---------- */
+  .gear-toggle{
+    position:fixed;z-index:7;
+    right:max(18px,env(safe-area-inset-right,0px));
+    top:max(16px,calc(env(safe-area-inset-top,0px) + 16px));
+    width:38px;height:38px;border-radius:50%;
+    border:1px solid var(--hair);background:rgba(10,10,22,.55);
+    color:var(--muted);font-size:17px;line-height:1;cursor:pointer;
+    backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;
+    transition:color .25s,border-color .25s,opacity .35s;
+  }
+  .gear-toggle:hover{color:var(--ink);border-color:color-mix(in srgb,var(--accent) 55%,transparent)}
+  body.introducing .gear-toggle{opacity:0;pointer-events:none}
+  .settings-mask{position:fixed;inset:0;z-index:20;background:rgba(3,3,10,.55);backdrop-filter:blur(3px)}
+  .settings-panel{
+    position:fixed;z-index:21;right:0;top:0;height:100%;
+    width:min(430px,94vw);
+    background:linear-gradient(180deg,rgba(14,14,26,.97),rgba(8,8,18,.98));
+    border-left:1px solid var(--hair);
+    display:flex;flex-direction:column;color:var(--ink);
+    font-family:var(--font-body);
+    transform:translateX(102%);transition:transform .35s ease;
+  }
+  .settings-panel.open{transform:none}
+  .settings-panel header{display:flex;align-items:center;justify-content:space-between;padding:16px 18px;border-bottom:1px solid var(--hair)}
+  .settings-panel header strong{font-size:15px;letter-spacing:.08em}
+  .settings-panel header button{background:none;border:0;color:var(--muted);font-size:22px;cursor:pointer;line-height:1}
+  .settings-tabs{display:flex;gap:6px;padding:12px 18px 0}
+  .settings-tabs button{flex:1;padding:8px 0;border-radius:8px;border:1px solid transparent;background:rgba(255,255,255,.04);color:var(--muted);font-size:12px;cursor:pointer}
+  .settings-tabs button.active{color:var(--ink);border-color:color-mix(in srgb,var(--accent) 45%,transparent);background:rgba(255,255,255,.07)}
+  .settings-body{flex:1;overflow:auto;padding:14px 18px}
+  .settings-body section{display:none}
+  .settings-body section.active{display:block}
+  .set-field{margin-bottom:12px}
+  .set-field label{display:block;font-size:11px;color:var(--muted);letter-spacing:.08em;margin-bottom:5px}
+  .set-field input,.set-field textarea{
+    width:100%;box-sizing:border-box;border-radius:8px;border:1px solid var(--hair);
+    background:rgba(255,255,255,.05);color:var(--ink);font-family:inherit;font-size:13px;
+    padding:8px 10px;outline:none;resize:vertical;
+  }
+  .set-field textarea{min-height:64px;line-height:1.7}
+  .set-field input:focus,.set-field textarea:focus{border-color:color-mix(in srgb,var(--accent) 55%,transparent)}
+  .set-hint{font-size:11px;color:var(--muted);line-height:1.7;margin:4px 0 12px}
+  .set-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px}
+  .set-thumb{position:relative;border-radius:8px;overflow:hidden;border:1px solid var(--hair);background:#0b0b16}
+  .set-thumb img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover}
+  .set-thumb.hidden img{opacity:.22;filter:grayscale(1)}
+  .set-thumb button{position:absolute;right:4px;top:4px;border:0;border-radius:6px;padding:3px 6px;font-size:10px;background:rgba(8,8,18,.75);color:#ffd8e6;cursor:pointer}
+  .set-cap{position:absolute;left:4px;bottom:4px;font-size:9px;color:rgba(255,255,255,.75);background:rgba(8,8,18,.6);padding:1px 4px;border-radius:4px}
+  .set-actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+  .set-actions button,.set-btn{
+    padding:8px 12px;border-radius:8px;border:1px solid var(--hair);
+    background:rgba(255,255,255,.06);color:var(--ink);font-size:12px;cursor:pointer
+  }
+  .set-actions button:hover{border-color:color-mix(in srgb,var(--accent) 55%,transparent)}
+  .settings-panel footer{display:flex;gap:8px;padding:12px 18px;border-top:1px solid var(--hair)}
+  .settings-panel footer button{flex:1;padding:10px 0;border-radius:9px;font-size:12px;cursor:pointer;border:1px solid var(--hair);background:rgba(255,255,255,.06);color:var(--ink)}
+  .settings-panel footer button.primary{background:color-mix(in srgb,var(--accent) 28%,transparent);border-color:color-mix(in srgb,var(--accent) 55%,transparent)}
+  .settings-panel code{font-size:11px;color:var(--accent)}
+  @media (max-width:700px){
+    .gear-toggle{width:34px;height:34px;font-size:15px}
+    .settings-panel{width:100vw}
+  }
   .add-btn:disabled{opacity:.32;cursor:default}
   .add-btn:not(:disabled):hover{border-color:color-mix(in srgb,var(--accent) 60%,transparent)}
   .pulse{animation:pulse-add 1s ease-in-out 3}
@@ -868,6 +931,56 @@
     <div id="ending-hint">轻轻按一下，把信收好</div>
   </div>
   <div class="toast" id="toast" role="status"></div>
+  <button class="gear-toggle" id="gear-toggle" type="button" aria-label="个性化设置" title="个性化设置">⚙</button>
+  <div class="settings-mask" id="settings-mask" hidden></div>
+  <aside class="settings-panel" id="settings-panel" hidden aria-label="个性化设置">
+    <header><strong>个性化设置</strong><button id="settings-close" type="button" aria-label="关闭">×</button></header>
+    <nav class="settings-tabs">
+      <button type="button" data-tab="photos" class="active">图片</button>
+      <button type="button" data-tab="letter">信件</button>
+      <button type="button" data-tab="text">文案</button>
+    </nav>
+    <div class="settings-body">
+      <section data-panel="photos" class="active">
+        <p class="set-hint">默认照片来自 <code>assets/photos/</code>。<b>隐藏</b>只是不显示，文件仍在，可随时恢复（网页无法直接删除磁盘上的文件）。</p>
+        <div class="set-grid" id="set-default-grid"></div>
+        <div class="set-actions">
+          <button type="button" id="set-hide-all">全部隐藏</button>
+          <button type="button" id="set-show-all">全部恢复</button>
+          <button type="button" id="set-upload">＋ 上传我的图片</button>
+        </div>
+        <p class="set-hint">上传的图片只保存在本浏览器里；有上传时<b>只显示你上传的图片</b>（等于替换默认照片）。</p>
+        <div class="set-grid" id="set-custom-grid"></div>
+        <div class="set-actions">
+          <button type="button" id="set-clear-custom">清空我上传的图片</button>
+          <button type="button" id="set-apply">应用并刷新</button>
+        </div>
+        <input id="set-photo-file" type="file" accept="image/*" multiple hidden>
+      </section>
+      <section data-panel="letter">
+        <p class="set-hint">结尾信封里的信件内容。保存后立即生效，下次打开也保留。</p>
+        <div id="set-letter-paras"></div>
+        <div class="set-actions"><button type="button" id="set-add-para">＋ 添加一段</button></div>
+        <div class="set-field"><label>落款</label><input id="set-letter-sign"></div>
+        <div class="set-field"><label>日期</label><input id="set-letter-date"></div>
+        <div class="set-field"><label>信封收件人（留空则显示默认）</label><input id="set-recipient"></div>
+      </section>
+      <section data-panel="text">
+        <div class="set-field"><label>主标题称呼（「送给 ___ 的」）</label><input id="set-title-name"></div>
+        <div class="set-field"><label>主标题强调词</label><input id="set-title-gift"></div>
+        <div class="set-field"><label>金色祝福行</label><input id="set-bless"></div>
+        <div class="set-field"><label>左上眉题</label><input id="set-eyebrow"></div>
+        <div class="set-field"><label>开场主文字（粒子成形）</label><input id="set-intro1"></div>
+        <div class="set-field"><label>开场副文字</label><input id="set-intro2"></div>
+        <div class="set-field"><label>网页标题</label><input id="set-page-title"></div>
+      </section>
+    </div>
+    <footer>
+      <button type="button" id="settings-save" class="primary">保存</button>
+      <button type="button" id="settings-reset">恢复默认</button>
+      <button type="button" id="settings-export">导出定制版</button>
+    </footer>
+  </aside>
   <button class="dbg-toggle" id="dbg-toggle" type="button" aria-pressed="false">调试</button>
   <div class="debug" id="debug-panel" hidden>
     <div>形态 <b id="dbg-g">tree</b></div>
@@ -1863,6 +1976,390 @@
     photos: { basePath: 'assets/photos/', startIndex: 1, endIndex: 0, maxProbe: 24, ext: '.jpg' }
   };
 
+  /* ============================================================================
+     个性化设置（内置功能）：右上角齿轮 → 图片 / 信件 / 文案
+     - 任何下载本页的人都能直接改内容与照片，不需要改代码、也不需要找 AI
+     - 文案 / 信件：localStorage（键 noel-custom-v1）
+     - 上传的图片：IndexedDB（键 photos），有上传时替换默认照片
+     - 「导出定制版」：把文案 + 上传图片 + 字体 + 音乐内联成一个可独立打开的 HTML
+     - 定制版 HTML 内注入 window.__XMT_BUNDLE__，打开时优先使用包内设置与照片
+     ============================================================================ */
+  const SETTINGS_KEY = 'noel-custom-v1';
+  const BUNDLE = window.__XMT_BUNDLE__ || null;
+  let userSettings = null;
+  const SET_TEXT_IDS = ['set-title-name', 'set-title-gift', 'set-bless', 'set-eyebrow', 'set-intro1', 'set-intro2', 'set-page-title', 'set-letter-sign', 'set-letter-date', 'set-recipient'];
+
+  function escHTML(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+  function defaultSettings() {
+    const bl = document.getElementById('bless');
+    const eb = document.querySelector('.ui .eyebrow');
+    return {
+      titleName: '小燕', titleGift: '圣诞礼物',
+      bless: bl ? bl.textContent : '小燕，天天开心',
+      eyebrow: eb ? eb.textContent : '2026 · 冬',
+      intro1: CONFIG.intro.text1, intro2: CONFIG.intro.text2,
+      pageTitle: document.title,
+      letterParas: (CONFIG.ending.letter.paras || []).slice(),
+      letterSign: CONFIG.ending.letter.sign || '',
+      letterDate: CONFIG.ending.letter.date || '',
+      recipient: CONFIG.ending.envelope.recipient || '',
+      hidden: [], hideAllDefaults: false
+    };
+  }
+  function loadUserSettings() {
+    const base = defaultSettings();
+    if (BUNDLE && BUNDLE.settings && typeof BUNDLE.settings === 'object') Object.assign(base, BUNDLE.settings);
+    try {
+      const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
+      if (saved && typeof saved === 'object') Object.assign(base, saved);
+    } catch (_) {}
+    if (!Array.isArray(base.letterParas)) base.letterParas = [];
+    if (!Array.isArray(base.hidden)) base.hidden = [];
+    return base;
+  }
+  function applyUserSettings(s) {
+    userSettings = s;
+    CONFIG.intro.text1 = s.intro1;
+    CONFIG.intro.text2 = s.intro2;
+    CONFIG.ending.letter.paras = (s.letterParas || []).slice();
+    CONFIG.ending.letter.sign = s.letterSign;
+    CONFIG.ending.letter.date = s.letterDate;
+    CONFIG.ending.envelope.recipient = s.recipient;
+    if (s.pageTitle) document.title = s.pageTitle;
+    const h1 = document.querySelector('.ui .intro h1');
+    if (h1) h1.innerHTML = '送给' + escHTML(s.titleName) + '的<em>' + escHTML(s.titleGift) + '</em>';
+    const bl = document.getElementById('bless');
+    if (bl) bl.textContent = s.bless;
+    const eb = document.querySelector('.ui .eyebrow');
+    if (eb) eb.textContent = s.eyebrow;
+    const ss = document.querySelector('.ss-title');
+    if (ss) ss.textContent = s.titleName + '，圣诞节快乐，天天开心';
+  }
+  function persistUserSettings(s) {
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch (_) {}
+  }
+  userSettings = loadUserSettings();
+  applyUserSettings(userSettings);
+
+  /* ---- 自定义照片：IndexedDB ---- */
+  const MEDIA_DB = 'noel-media', MEDIA_STORE = 'custom', MEDIA_KEY = 'photos';
+  let mediaDB = null;
+  function openMediaDB() {
+    if (mediaDB) return Promise.resolve(mediaDB);
+    return new Promise(resolve => {
+      let req = null;
+      try { req = window.indexedDB ? indexedDB.open(MEDIA_DB, 1) : null; } catch (_) { req = null; }
+      if (!req) { resolve(null); return; }
+      req.onupgradeneeded = () => { const db = req.result; if (!db.objectStoreNames.contains(MEDIA_STORE)) db.createObjectStore(MEDIA_STORE); };
+      req.onsuccess = () => { mediaDB = req.result; resolve(mediaDB); };
+      req.onerror = () => resolve(null);
+      req.onblocked = () => resolve(null);
+    });
+  }
+  function mediaReq(mode, fn) {
+    return new Promise(resolve => {
+      openMediaDB().then(db => {
+        if (!db) { resolve(null); return; }
+        let r;
+        try { r = fn(db.transaction(MEDIA_STORE, mode).objectStore(MEDIA_STORE)); } catch (_) { resolve(null); return; }
+        r.onsuccess = () => resolve(r.result === undefined ? null : r.result);
+        r.onerror = () => resolve(null);
+      });
+    });
+  }
+  async function loadCustomPhotos() {
+    const rec = await mediaReq('readonly', os => os.get(MEDIA_KEY));
+    return Array.isArray(rec) ? rec : [];
+  }
+  async function saveCustomPhotos(list) { await mediaReq('readwrite', os => os.put(list, MEDIA_KEY)); }
+  function readFileAsDataURL(blob) {
+    return new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(blob); });
+  }
+
+  /* ---- 导出定制版：单文件 HTML（内联字体 / 音乐 / 图片 / 文案） ---- */
+  async function fetchAsDataURL(url) {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('fetch ' + url);
+    return readFileAsDataURL(await r.blob());
+  }
+  async function exportCustomBundle() {
+    let src = '';
+    try {
+      const r = await fetch('index.html', { cache: 'no-store' });
+      if (!r.ok) throw new Error('no index.html');
+      src = await r.text();
+    } catch (_) {
+      alert('导出需要本地服务：请双击 start.bat 打开页面后再导出（直接双击 index.html 的 file:// 方式无法读取自身文件）。');
+      return;
+    }
+    toast('正在打包定制版，请稍等…');
+    const fontFiles = ['CormorantGaramond-latin.woff2', 'CormorantGaramond-Italic-latin.woff2', 'NotoSerifSC-VF.ttf', '云梦深深深几许.ttf'];
+    for (const f of fontFiles) {
+      try {
+        const d = await fetchAsDataURL('assets/fonts/' + f);
+        const re = new RegExp('url\\(["\\\']?assets/fonts/' + f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '["\\\']?\\)', 'g');
+        src = src.replace(re, 'url("' + d + '")');
+      } catch (_) {}
+    }
+    try {
+      const m = CONFIG.music.src;
+      if (m && m.indexOf('data:') !== 0) {
+        const d = await fetchAsDataURL(m);
+        src = src.split("'" + m + "'").join("'" + d + "'");
+      }
+    } catch (_) {}
+    const custom = await loadCustomPhotos();
+    const payload = { settings: buildSettingsFromForm(), photos: custom.length ? custom.map(x => x.dataUrl) : null };
+    const inject = '<script>window.__XMT_BUNDLE__=' + JSON.stringify(payload).replace(/<\//g, '<\\/') + ';<' + '/script>\n';
+    const at = src.indexOf('<script>');
+    if (at < 0) { alert('导出失败：页面结构异常'); return; }
+    src = src.slice(0, at) + inject + src.slice(at);
+    const blob = new Blob([src], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = '雪夜粒子圣诞树-定制.html';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    toast('已导出：雪夜粒子圣诞树-定制.html（' + (blob.size / 1048576).toFixed(1) + ' MB）');
+    return blob.size;
+  }
+
+  /* ---- 设置面板 UI ---- */
+  function fillLetterParas(paras) {
+    const box = document.getElementById('set-letter-paras');
+    if (!box) return;
+    box.innerHTML = '';
+    const list = (paras && paras.length) ? paras : [''];
+    list.forEach((tx, i) => {
+      const f = document.createElement('div');
+      f.className = 'set-field';
+      const lb = document.createElement('label');
+      lb.textContent = '第 ' + (i + 1) + ' 段';
+      const ta = document.createElement('textarea');
+      ta.value = tx;
+      ta.dataset.para = '1';
+      const del = document.createElement('button');
+      del.type = 'button'; del.className = 'set-btn'; del.textContent = '删除这段';
+      del.style.marginTop = '4px';
+      del.addEventListener('click', () => {
+        if (box.querySelectorAll('textarea').length <= 1) { toast('至少保留一段'); return; }
+        f.remove();
+      });
+      f.appendChild(lb); f.appendChild(ta); f.appendChild(del);
+      box.appendChild(f);
+    });
+  }
+  function fillSettingsForm() {
+    const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v == null ? '' : v; };
+    setV('set-title-name', userSettings.titleName);
+    setV('set-title-gift', userSettings.titleGift);
+    setV('set-bless', userSettings.bless);
+    setV('set-eyebrow', userSettings.eyebrow);
+    setV('set-intro1', userSettings.intro1);
+    setV('set-intro2', userSettings.intro2);
+    setV('set-page-title', userSettings.pageTitle);
+    setV('set-letter-sign', userSettings.letterSign);
+    setV('set-letter-date', userSettings.letterDate);
+    setV('set-recipient', userSettings.recipient);
+    fillLetterParas(userSettings.letterParas);
+  }
+  function buildSettingsFromForm() {
+    const s = Object.assign({}, userSettings);
+    const g = id => { const el = document.getElementById(id); return el ? el.value : ''; };
+    s.titleName = g('set-title-name'); s.titleGift = g('set-title-gift');
+    s.bless = g('set-bless'); s.eyebrow = g('set-eyebrow');
+    s.intro1 = g('set-intro1'); s.intro2 = g('set-intro2'); s.pageTitle = g('set-page-title');
+    s.letterSign = g('set-letter-sign'); s.letterDate = g('set-letter-date'); s.recipient = g('set-recipient');
+    const tas = [...document.querySelectorAll('#set-letter-paras textarea')];
+    if (tas.length) s.letterParas = tas.map(t => t.value);
+    return s;
+  }
+  function rebuildEndingLetterDom() {
+    const body = document.getElementById('letter-body');
+    const sign = document.getElementById('letter-sign');
+    const front = document.getElementById('env-front-content');
+    if (!body) return;
+    body.textContent = '';
+    (CONFIG.ending.letter.paras || []).forEach((tx, i) => {
+      const p = document.createElement('p');
+      p.className = 'lp';
+      p.textContent = tx;
+      p.style.transitionDelay = (i * 180) + 'ms';
+      body.appendChild(p);
+    });
+    if (sign) {
+      sign.textContent = '';
+      const l1 = document.createElement('div'); l1.textContent = CONFIG.ending.letter.sign || '';
+      const l2 = document.createElement('div'); l2.textContent = CONFIG.ending.letter.date || '';
+      sign.appendChild(l1); sign.appendChild(l2);
+    }
+    if (front) front.textContent = CONFIG.ending.envelope.recipient || '';
+  }
+
+  async function renderPhotoTab() {
+    const grid = document.getElementById('set-default-grid');
+    if (!grid) return;
+    grid.innerHTML = '';
+    const hiddenAll = !!userSettings.hideAllDefaults;
+    for (let i = 1; i <= 10; i++) {
+      const box = document.createElement('div');
+      box.className = 'set-thumb';
+      const img = document.createElement('img');
+      img.loading = 'lazy'; img.alt = ''; img.src = 'assets/photos/' + i + '.jpg';
+      img.onerror = () => box.remove();
+      const isHidden = hiddenAll || (userSettings.hidden || []).indexOf(i) >= 0;
+      if (isHidden) box.classList.add('hidden');
+      const cap = document.createElement('span');
+      cap.className = 'set-cap'; cap.textContent = '默认 ' + i;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = isHidden ? '恢复' : '隐藏';
+      btn.addEventListener('click', () => {
+        userSettings.hideAllDefaults = false;
+        const list = userSettings.hidden || (userSettings.hidden = []);
+        const idx = list.indexOf(i);
+        if (idx >= 0) list.splice(idx, 1); else list.push(i);
+        persistUserSettings(userSettings);
+        renderPhotoTab();
+        toast('已保存 · 刷新页面后生效');
+      });
+      box.appendChild(img); box.appendChild(cap); box.appendChild(btn);
+      grid.appendChild(box);
+    }
+
+    const cgrid = document.getElementById('set-custom-grid');
+    if (cgrid) {
+      cgrid.innerHTML = '';
+      const list = await loadCustomPhotos();
+      if (!list.length) {
+        const p = document.createElement('p');
+        p.className = 'set-hint'; p.textContent = '还没有上传图片。上传后会自动替换上面的默认照片。';
+        cgrid.appendChild(p);
+      }
+      list.forEach((rec, idx) => {
+        const box = document.createElement('div');
+        box.className = 'set-thumb';
+        const img = document.createElement('img');
+        img.alt = ''; img.src = rec.dataUrl;
+        const cap = document.createElement('span');
+        cap.className = 'set-cap'; cap.textContent = '我的 ' + (idx + 1);
+        const btn = document.createElement('button');
+        btn.type = 'button'; btn.textContent = '删除';
+        btn.addEventListener('click', async () => {
+          const now = await loadCustomPhotos();
+          now.splice(idx, 1);
+          await saveCustomPhotos(now);
+          renderPhotoTab();
+          toast('已删除 · 刷新页面后生效');
+        });
+        box.appendChild(img); box.appendChild(cap); box.appendChild(btn);
+        cgrid.appendChild(box);
+      });
+    }
+  }
+
+  function initSettingsUI() {
+    const gear = document.getElementById('gear-toggle');
+    const panel = document.getElementById('settings-panel');
+    const mask = document.getElementById('settings-mask');
+    if (!gear || !panel || !mask) return;
+    const close = () => {
+      panel.classList.remove('open');
+      setTimeout(() => { panel.hidden = true; mask.hidden = true; }, 330);
+    };
+    const open = () => {
+      fillSettingsForm();
+      panel.hidden = false; mask.hidden = false;
+      requestAnimationFrame(() => panel.classList.add('open'));
+      renderPhotoTab();
+    };
+    gear.addEventListener('click', open);
+    document.getElementById('settings-close').addEventListener('click', close);
+    mask.addEventListener('click', close);
+    panel.addEventListener('pointerdown', e => e.stopPropagation());
+    panel.addEventListener('click', e => e.stopPropagation());
+    window.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) close(); }, true);
+
+    panel.querySelectorAll('[data-tab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        panel.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('active', b === btn));
+        panel.querySelectorAll('[data-panel]').forEach(sec => sec.classList.toggle('active', sec.dataset.panel === btn.dataset.tab));
+        if (btn.dataset.tab === 'photos') renderPhotoTab();
+      });
+    });
+
+    document.getElementById('set-add-para').addEventListener('click', () => {
+      const tas = [...document.querySelectorAll('#set-letter-paras textarea')];
+      const box = document.getElementById('set-letter-paras');
+      const f = document.createElement('div');
+      f.className = 'set-field';
+      const lb = document.createElement('label'); lb.textContent = '第 ' + (tas.length + 1) + ' 段';
+      const ta = document.createElement('textarea'); ta.dataset.para = '1';
+      const del = document.createElement('button');
+      del.type = 'button'; del.className = 'set-btn'; del.textContent = '删除这段'; del.style.marginTop = '4px';
+      del.addEventListener('click', () => {
+        if (box.querySelectorAll('textarea').length <= 1) { toast('至少保留一段'); return; }
+        f.remove();
+      });
+      f.appendChild(lb); f.appendChild(ta); f.appendChild(del);
+      box.appendChild(f);
+      ta.focus();
+    });
+
+    document.getElementById('set-hide-all').addEventListener('click', () => {
+      userSettings.hideAllDefaults = true; userSettings.hidden = [];
+      persistUserSettings(userSettings); renderPhotoTab(); toast('已全部隐藏 · 刷新页面后生效');
+    });
+    document.getElementById('set-show-all').addEventListener('click', () => {
+      userSettings.hideAllDefaults = false; userSettings.hidden = [];
+      persistUserSettings(userSettings); renderPhotoTab(); toast('已恢复默认照片 · 刷新页面后生效');
+    });
+    const fileInput = document.getElementById('set-photo-file');
+    document.getElementById('set-upload').addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', async () => {
+      const files = [...(fileInput.files || [])];
+      if (!files.length) return;
+      const list = await loadCustomPhotos();
+      for (const file of files) {
+        if (file.size > 8 * 1024 * 1024) { toast('「' + file.name + '」超过 8MB，已跳过'); continue; }
+        try { list.push({ id: Date.now() + Math.random(), name: file.name, dataUrl: await readFileAsDataURL(file) }); }
+        catch (_) { toast('「' + file.name + '」读不出来'); }
+      }
+      await saveCustomPhotos(list);
+      fileInput.value = '';
+      renderPhotoTab();
+      toast('已上传 ' + list.length + ' 张 · 点「应用并刷新」查看');
+    });
+    document.getElementById('set-clear-custom').addEventListener('click', async () => {
+      await saveCustomPhotos([]);
+      renderPhotoTab();
+      toast('已清空上传图片 · 刷新页面后恢复默认');
+    });
+    document.getElementById('set-apply').addEventListener('click', () => location.reload());
+
+    document.getElementById('settings-save').addEventListener('click', () => {
+      userSettings = buildSettingsFromForm();
+      persistUserSettings(userSettings);
+      applyUserSettings(userSettings);
+      rebuildEndingLetterDom();
+      toast('已保存');
+    });
+    document.getElementById('settings-reset').addEventListener('click', () => {
+      try { localStorage.removeItem(SETTINGS_KEY); } catch (_) {}
+      userSettings = defaultSettings();
+      applyUserSettings(userSettings);
+      rebuildEndingLetterDom();
+      fillSettingsForm();
+      toast('已恢复默认文案');
+    });
+    document.getElementById('settings-export').addEventListener('click', () => {
+      exportCustomBundle().catch(err => { console.warn(err); toast('导出失败：' + (err && err.message || err)); });
+    });
+  }
+
   const easeOutCubic = x => 1 - Math.pow(1 - x, 3);
   const easeOutBack = x => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
   const lerp = (a, b, x) => a + (b - a) * x;
@@ -2642,10 +3139,9 @@
     const s = Math.max(c.width / source.width, c.height / source.height);
     const dw = source.width * s, dh = source.height * s;
     if (soft) {
-      // 挂饰：压一点饱和度和亮度，融入粒子色调
-      if ('filter' in g) g.filter = 'saturate(.82) brightness(.96)';
+      // 挂饰缩略图：不再用 ctx.filter（在 clip 区域做 saturate/brightness 会退回 CPU，
+      // 6 张 720×620 一起烘焙会出现 ~300ms 卡顿）。改为纯叠加暖色 + 暗角，观感几乎一致。
       g.drawImage(source, (c.width - dw) / 2, (c.height - dh) / 2, dw, dh);
-      if ('filter' in g) g.filter = 'none';
       g.fillStyle = 'rgba(255,190,150,.08)';
       g.fillRect(0, 0, c.width, c.height);
       const vg = g.createRadialGradient(c.width / 2, c.height / 2, Math.min(c.width, c.height) * 0.3,
@@ -2667,25 +3163,50 @@
     return c;
   }
 
+  /* 大卡片改为「空闲时分帧烘焙」：树上挂饰只用缩略图，卡片只在打开大图/照片墙时才需要。
+     这样开场照片加载只画缩略图（快），不会一次性卡 300ms。 */
+  const cardQueue = [];
+  let cardPumpOn = false;
+  function paintCardFor(o) {
+    if (!o || o.card || !o.srcImg) return;
+    o.card = paintCard(o.srcImg, o.cardW, o.cardH, 26, false);
+  }
+  function ensureCard(o) { if (o) paintCardFor(o); return o && o.card; }
+  function pumpCardQueue() {
+    if (!cardQueue.length) { cardPumpOn = false; return; }
+    paintCardFor(cardQueue.shift());
+    // 定时泵：每 80ms 烘一张，既摊开主线程占用，也不受后台标签页 idle 限流影响
+    setTimeout(pumpCardQueue, 80);
+  }
+  function scheduleCardPaint(o) {
+    cardQueue.push(o);
+    if (cardPumpOn) return;
+    cardPumpOn = true;
+    setTimeout(pumpCardQueue, 80);
+  }
+
   /* 统一的照片条目：文件夹照片 + 手动上传共用 */
   function addPhoto(img, mode) {
     const idx = photos.length;
-    const thumb = paintCard(img, 256, 256, 42, true);
+    const thumb = paintCard(img, 192, 192, 42, true);
     const ar = img.width / img.height;
-    let cw = 720, ch = Math.round(720 / ar);
-    if (ch > 620) { ch = 620; cw = Math.round(620 * ar); }
-    const card = paintCard(img, cw, ch, 26, false);
+    let cw = 640, ch = Math.round(640 / ar);
+    if (ch > 560) { ch = 560; cw = Math.round(560 * ar); }
     const a = anchorFor(idx);
     const mounted = idx < CONFIG.images.max;
-    photos.push({
-      thumb: thumb, card: card, num: idx + 1,
+    const entry = {
+      thumb: thumb, card: null, srcImg: img,
+      cardW: Math.max(1, Math.round(cw)), cardH: Math.max(1, Math.round(ch)),
+      num: idx + 1,
       mounted: mounted,
       x: a.x, y: a.y, z: a.z, t: a.t,
       phase: mode, t0: performance.now(),
       from: { x: INTRO.apex[0], y: INTRO.apex[1] },
       _sx: 0, _sy: 0, _d: 0
-    });
-    return photos[photos.length - 1];
+    };
+    photos.push(entry);
+    scheduleCardPaint(entry);
+    return entry;
   }
 
   /* 卡片柔光晕：预烘焙成一张 1.0 卡片大小的径向渐变图，显示时放大 1.22 倍垫底。
@@ -2744,10 +3265,37 @@
   }
   async function loadFolderPhotos() {
     const pc = CONFIG.photos;
+    // ① 定制版内嵌照片优先（导出定制版时打包进来的）
+    if (BUNDLE && Array.isArray(BUNDLE.photos) && BUNDLE.photos.length) {
+      let n = 0;
+      for (const u of BUNDLE.photos) {
+        try {
+          const img = await loadImage(u);
+          addPhoto(img, 'hang'); n++;
+          await new Promise(r => setTimeout(r, 0));
+        } catch (_) {}
+      }
+      if (n) { toast('已挂载 ' + n + ' 张照片 · 方向键或手掌滑动切换'); return; }
+    }
+    // ② 设置面板里上传的照片（有上传时替换默认照片）
+    const custom = await loadCustomPhotos().catch(() => []);
+    if (custom.length) {
+      let n = 0;
+      for (const rec of custom) {
+        try {
+          const img = await loadImage(rec.dataUrl);
+          addPhoto(img, 'hang'); n++;
+          await new Promise(r => setTimeout(r, 0));
+        } catch (_) {}
+      }
+      if (n) { toast('已挂载 ' + n + ' 张自定义照片 · 方向键或手掌滑动切换'); return; }
+    }
     if (!pc.basePath) { toast('请先在 CONFIG.photos.basePath 配置图片路径'); return; }
     const end = pc.endIndex > 0 ? pc.endIndex : pc.startIndex + pc.maxProbe - 1;
     let misses = 0, found = 0;
     for (let i = pc.startIndex; i <= end; i++) {
+      // 设置面板里隐藏的默认照片：跳过（隐藏不算缺号）
+      if (userSettings.hideAllDefaults || (userSettings.hidden || []).indexOf(i) >= 0) continue;
       let img = null;
       try { img = await loadImage(buildPhotoUrl(i)); }
       catch (_) { console.warn('照片加载失败，跳过：' + buildPhotoUrl(i)); }
@@ -2768,7 +3316,9 @@
   /* ---- 顺序切换（手势滑动 / 捏合 / 键盘共用） ---- */
   function showPhotoAt(i) {
     const o = photos[i];
-    if (!o || !o.card) return;
+    if (!o) return;
+    ensureCard(o);          // 大卡片可能还在空闲队列里烘焙，这里兜底同步画
+    if (!o.card) return;
     viewIndex = i;
     const now = performance.now();
     if (viewing && viewing.o !== o) {
@@ -2803,7 +3353,7 @@
     const now = performance.now();
     if (now - lastPhotoSwitch < CONFIG.gesture.photoCool) return;
     let lastIdx = -1;
-    for (let k = 0; k < n; k++) if (photos[k] && photos[k].card) lastIdx = k;
+    for (let k = 0; k < n; k++) if (photos[k]) lastIdx = k;
     // 翻到最后一张再往后翻 → 圣诞信结尾（trigger=lastPhotoNext；第一次给提示）
     if (CONFIG.ending.trigger === 'lastPhotoNext' && dir > 0 && viewIndex === lastIdx) {
       if (!ending.hintShown) { ending.hintShown = true; toast('这是最后一张 · 再翻一页，有一封信'); }
@@ -2813,7 +3363,7 @@
     let i = viewIndex;
     for (let k = 0; k < n; k++) {
       i = i < 0 ? (dir > 0 ? 0 : n - 1) : (i + dir + n) % n;
-      if (photos[i] && photos[i].card) break;
+      if (photos[i]) break;
     }
     lastPhotoSwitch = now;
     showPhotoAt(i);
@@ -4290,6 +4840,9 @@
   canvas.addEventListener('pointercancel', endPointer);
 
   window.addEventListener('keydown', e => {
+    // 在设置面板的输入框里打字时，不触发页面快捷键（方向键/数字键/Esc）
+    const tg = e.target && e.target.tagName;
+    if (tg === 'INPUT' || tg === 'TEXTAREA' || tg === 'SELECT') return;
     if (e.key === 'Escape' && viewing) { closeView(); return; }
     if (e.key === 'ArrowRight') { e.preventDefault(); stepPhoto(1); return; }
     if (e.key === 'ArrowLeft') { e.preventDefault(); stepPhoto(-1); return; }
@@ -5901,6 +6454,7 @@
     }
   }
   buildStartScreenDecor();
+  initSettingsUI();   // 右上角齿轮 / 设置面板（内置个性化功能）
   /* 旧开始界面已移除：开场时间轴自动运行（爱心回环 → 回弹 → 烟花飘雪 → 粒子文字 → 主场景） */
   (function bootIntro() {
     startPending = false;
@@ -5942,7 +6496,14 @@
     get gpLanded() { return gpLanded; },
     get started() { return !startPending; },
     start: () => startMain(),
-    setShape: s => { if (INTRO.done && ['tree', 'cloud', 'ring', 'heart'].indexOf(s) >= 0) applyShape(s); }
+    setShape: s => { if (INTRO.done && ['tree', 'cloud', 'ring', 'heart'].indexOf(s) >= 0) applyShape(s); },
+    settings: {
+      get value() { return userSettings; },
+      save: s => { userSettings = Object.assign({}, userSettings, s || {}); persistUserSettings(userSettings); applyUserSettings(userSettings); rebuildEndingLetterDom(); },
+      reset: () => { try { localStorage.removeItem(SETTINGS_KEY); } catch (_) {} userSettings = defaultSettings(); applyUserSettings(userSettings); rebuildEndingLetterDom(); },
+      exportBundle: () => exportCustomBundle(),
+      open: () => document.getElementById('gear-toggle').click()
+    }
   };
   try {
     const saved = localStorage.getItem('noel-theme');

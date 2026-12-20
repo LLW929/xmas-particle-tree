@@ -55,6 +55,16 @@ LICENSE               MIT（仅覆盖源代码，assets 不覆盖）
 | 信封/结尾流程 | `CONFIG.ending`、`END_ORDER`、`triggerEnding`、`finishEnding` |
 | 测试钩子 | `window.__noel` |
 
+## 2.5 内置个性化设置（不要破坏）
+
+页面自带「右上角 ⚙ → 设置面板」，让使用者不改代码就能换成送给自己想送的人：
+
+- 结构：HTML 里 `#gear-toggle` / `#settings-panel` / `#settings-mask`；CSS 在 `.gear-toggle` / `.settings-panel` 段；JS 在 `CONFIG` 之后的「个性化设置」区块（`SETTINGS_KEY`、`defaultSettings`、`applyUserSettings`、`loadCustomPhotos`、`exportCustomBundle`、`initSettingsUI`）。
+- 存储：文案 `localStorage['noel-custom-v1']`；上传图片 `IndexedDB: noel-media / custom / photos`。
+- 生效位置：`loadUserSettings()` → `applyUserSettings()` 在 CONFIG 之后立即执行（早于 `initEnding()`），所以信件 DOM / 开场文字都拿到自定义值；照片在 `loadFolderPhotos()` 里按「bundle 内嵌 → 上传图片 → 默认照片（跳过隐藏项）」优先级加载。
+- 导出定制版：`exportCustomBundle()` 读取 `index.html` 源文件，把字体/音乐转 dataURL、图片打包，注入 `<script>window.__XMT_BUNDLE__=…</script>` 后下载单文件 HTML；打开定制版时 `BUNDLE` 的设置优先于默认值、低于用户本地保存。
+- 调试钩子：`window.__noel.settings`（`value` / `save(s)` / `reset()` / `exportBundle()` / `open()`）。改代码后请保持它可用。
+
 ## 3. 常见修改怎么做
 
 | 想改什么 | 怎么做 |
@@ -85,6 +95,7 @@ LICENSE               MIT（仅覆盖源代码，assets 不覆盖）
 8. **第三方资源红线**：`assets/` 里的音乐（Anson Seabra - Christmas List）与 `云梦深深深几许` 字体是第三方版权内容，**非商用、未获再分发授权**。如果你是在做 fork / 给别人部署，请提醒使用者按 [DISCLAIMER.md](DISCLAIMER.md) 替换或删除，不要在声明里把版权说成自己的。
 9. 遇到含糊需求：优先查 `HANDOVER.md` 的「已知坑」和「CONFIG 速查」，里面记录了几乎所有历史踩坑。
 10. **字体已子集化**（2026-12-19 性能瘦身）：`assets/fonts/` 里两个中文字体只保留了页面当前用到的字符。改文案后若出现**方框缺字**，用 `pyftsubset` 按新字符重新生成子集（命令见 `HANDOVER.md` §16）。
+11. **照片大卡片是懒烘焙的**（`cardQueue` / `paintCardFor` / `ensureCard`）：不要在 `addPhoto()` 里同步 `paintCard`，也不要给 `paintCard` 加 `ctx.filter`（会退回 CPU，一次卡 300ms）。挂饰只用 `thumb`，`card` 由定时泵每 80ms 烘一张，打开大图/照片墙时会兜底同步画。
 
 ## 5. 参考与致谢
 
