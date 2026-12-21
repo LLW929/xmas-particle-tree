@@ -216,6 +216,8 @@
     pointer-events:none;min-width:150px;
   }
   .debug b{color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
+  /* 旧开始界面已废弃：永久隐藏（脚本异常 / 旧缓存 / 慢加载时都不会再闪现那段文字） */
+  #start-screen{display:none!important}
   /* ---------- 个性化设置：右上角齿轮 + 侧边面板 ---------- */
   .gear-toggle{
     position:fixed;z-index:7;
@@ -3139,9 +3141,10 @@
     const s = Math.max(c.width / source.width, c.height / source.height);
     const dw = source.width * s, dh = source.height * s;
     if (soft) {
-      // 挂饰缩略图：不再用 ctx.filter（在 clip 区域做 saturate/brightness 会退回 CPU，
-      // 6 张 720×620 一起烘焙会出现 ~300ms 卡顿）。改为纯叠加暖色 + 暗角，观感几乎一致。
+      // 挂饰：压一点饱和度和亮度，融入粒子色调
+      if ('filter' in g) g.filter = 'saturate(.82) brightness(.96)';
       g.drawImage(source, (c.width - dw) / 2, (c.height - dh) / 2, dw, dh);
+      if ('filter' in g) g.filter = 'none';
       g.fillStyle = 'rgba(255,190,150,.08)';
       g.fillRect(0, 0, c.width, c.height);
       const vg = g.createRadialGradient(c.width / 2, c.height / 2, Math.min(c.width, c.height) * 0.3,
@@ -3163,50 +3166,25 @@
     return c;
   }
 
-  /* 大卡片改为「空闲时分帧烘焙」：树上挂饰只用缩略图，卡片只在打开大图/照片墙时才需要。
-     这样开场照片加载只画缩略图（快），不会一次性卡 300ms。 */
-  const cardQueue = [];
-  let cardPumpOn = false;
-  function paintCardFor(o) {
-    if (!o || o.card || !o.srcImg) return;
-    o.card = paintCard(o.srcImg, o.cardW, o.cardH, 26, false);
-  }
-  function ensureCard(o) { if (o) paintCardFor(o); return o && o.card; }
-  function pumpCardQueue() {
-    if (!cardQueue.length) { cardPumpOn = false; return; }
-    paintCardFor(cardQueue.shift());
-    // 定时泵：每 80ms 烘一张，既摊开主线程占用，也不受后台标签页 idle 限流影响
-    setTimeout(pumpCardQueue, 80);
-  }
-  function scheduleCardPaint(o) {
-    cardQueue.push(o);
-    if (cardPumpOn) return;
-    cardPumpOn = true;
-    setTimeout(pumpCardQueue, 80);
-  }
-
   /* 统一的照片条目：文件夹照片 + 手动上传共用 */
   function addPhoto(img, mode) {
     const idx = photos.length;
-    const thumb = paintCard(img, 192, 192, 42, true);
+    const thumb = paintCard(img, 256, 256, 42, true);
     const ar = img.width / img.height;
-    let cw = 640, ch = Math.round(640 / ar);
-    if (ch > 560) { ch = 560; cw = Math.round(560 * ar); }
+    let cw = 720, ch = Math.round(720 / ar);
+    if (ch > 620) { ch = 620; cw = Math.round(620 * ar); }
+    const card = paintCard(img, cw, ch, 26, false);
     const a = anchorFor(idx);
     const mounted = idx < CONFIG.images.max;
-    const entry = {
-      thumb: thumb, card: null, srcImg: img,
-      cardW: Math.max(1, Math.round(cw)), cardH: Math.max(1, Math.round(ch)),
-      num: idx + 1,
+    photos.push({
+      thumb: thumb, card: card, num: idx + 1,
       mounted: mounted,
       x: a.x, y: a.y, z: a.z, t: a.t,
       phase: mode, t0: performance.now(),
       from: { x: INTRO.apex[0], y: INTRO.apex[1] },
       _sx: 0, _sy: 0, _d: 0
-    };
-    photos.push(entry);
-    scheduleCardPaint(entry);
-    return entry;
+    });
+    return photos[photos.length - 1];
   }
 
   /* 卡片柔光晕：预烘焙成一张 1.0 卡片大小的径向渐变图，显示时放大 1.22 倍垫底。
@@ -3316,9 +3294,7 @@
   /* ---- 顺序切换（手势滑动 / 捏合 / 键盘共用） ---- */
   function showPhotoAt(i) {
     const o = photos[i];
-    if (!o) return;
-    ensureCard(o);          // 大卡片可能还在空闲队列里烘焙，这里兜底同步画
-    if (!o.card) return;
+    if (!o || !o.card) return;
     viewIndex = i;
     const now = performance.now();
     if (viewing && viewing.o !== o) {
@@ -3353,7 +3329,7 @@
     const now = performance.now();
     if (now - lastPhotoSwitch < CONFIG.gesture.photoCool) return;
     let lastIdx = -1;
-    for (let k = 0; k < n; k++) if (photos[k]) lastIdx = k;
+    for (let k = 0; k < n; k++) if (photos[k] && photos[k].card) lastIdx = k;
     // 翻到最后一张再往后翻 → 圣诞信结尾（trigger=lastPhotoNext；第一次给提示）
     if (CONFIG.ending.trigger === 'lastPhotoNext' && dir > 0 && viewIndex === lastIdx) {
       if (!ending.hintShown) { ending.hintShown = true; toast('这是最后一张 · 再翻一页，有一封信'); }
@@ -3363,7 +3339,7 @@
     let i = viewIndex;
     for (let k = 0; k < n; k++) {
       i = i < 0 ? (dir > 0 ? 0 : n - 1) : (i + dir + n) % n;
-      if (photos[i]) break;
+      if (photos[i] && photos[i].card) break;
     }
     lastPhotoSwitch = now;
     showPhotoAt(i);
@@ -4449,14 +4425,14 @@
           tz = ex2 * sa2 + ez2 * ca2;
           ty += burstE * (0.3 + 0.3 * sw);
         }
-        // 树形态常驻微漂浮：粒子始终呼吸/流动，不是静帧
+        // 树形态常驻微漂浮：粒子始终呼吸/流动，不是静帧（BOSS 要求保留）
         if (!reduced.matches && shape === 'tree') {
           const w2 = t * 0.42 + p.ph;
           tx += Math.sin(w2) * 0.02;
           ty += Math.sin(w2 * 1.31 + 1.2) * 0.016;
           tz += Math.cos(w2 * 0.87) * 0.02;
         }
-        p.dx += (tx - p.dx) * k;
+p.dx += (tx - p.dx) * k;
         p.dy += (ty - p.dy) * k;
         p.dz += (tz - p.dz) * k;
       }

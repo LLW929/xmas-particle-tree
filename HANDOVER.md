@@ -292,12 +292,11 @@ cys = Hh * (wide ? 0.43 : 0.60);  // 宽屏上移：树+礼物完整落在形态
 
 ---
 
-## 18. 2026-12-19 消除照片加载卡顿尖峰（v39）
+## 18. 2026-12-21 显示回退到 v37，保留设置系统（v40）
 
-- **原因**：`paintCard` 在 clip 区域使用 `ctx.filter = 'saturate(.82) brightness(.96)'`，6 张 720×620 卡片 + 缩略图在照片加载时一次性烘焙，主线程出现约 **291ms** 的长任务（也是启动时唯一能感知的卡顿）。
-- **改法**：
-  1. 缩略图去掉 `ctx.filter`（改为暖色叠加 + 暗角，观感基本一致），尺寸 256→192；
-  2. 大卡片不再在 `addPhoto()` 里同步画：保存 `srcImg/cardW/cardH`，进 `cardQueue`，由定时泵每 80ms 烘一张（`paintCardFor / ensureCard / pumpCardQueue`）；打开大图或照片墙时 `ensureCard` 兜底同步画；
-  3. 卡片分辨率 720×620 → 640×560（实际显示最大 560 CSS px，仍有余量）。
-- **连带改动**：`stepPhoto` 的可达判断由「有 card」改为「有照片」；`ensureWallCards` 仍只收集已就绪的卡片，随泵完成自动补齐。
-- **实测**：照片加载期间 `PerformanceObserver(longtask)` **0 条 >50ms**；6 张卡片约 0.5s 内全部就绪；大图 / 照片墙 / 设置面板 0 异常。`start.bat` v39。
+- **BOSS 要求**：只保留「个性化设置（图片 / 信件 / 文案）」这套系统，其余**显示行为回退到第二个版本（v37 性能版）**。
+- **已回退**：`paintCard` 缩略图恢复 `ctx.filter`（saturate/brightness）；`addPhoto` 恢复同步烘焙——大卡片 720×620、缩略图 256；`stepPhoto` 恢复「有 card」判断；移除 `cardQueue` 懒烘焙与 `ensureCard`。
+- **保留（BOSS 明确要求）**：
+  - `#start-screen` 用 CSS `display:none!important` **永久隐藏**（开始界面的「祝小燕…」文字任何情况下都不再出现；仍保留 DOM 供旧逻辑/测试引用）；
+  - 树粒子**保留微漂浮**（BOSS 要求「树不能静止」）；若反馈"树会移动"，需先确认是微漂浮、摄像头手势旋转、还是其他来源，再决定改法。
+- **结果**：显示与 v37 一致（照片加载时仍会有一帧较长烘焙，属 v37 原行为）。`start.bat` v40。

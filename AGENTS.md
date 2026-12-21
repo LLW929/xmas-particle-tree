@@ -95,7 +95,7 @@ LICENSE               MIT（仅覆盖源代码，assets 不覆盖）
 8. **第三方资源红线**：`assets/` 里的音乐（Anson Seabra - Christmas List）与 `云梦深深深几许` 字体是第三方版权内容，**非商用、未获再分发授权**。如果你是在做 fork / 给别人部署，请提醒使用者按 [DISCLAIMER.md](DISCLAIMER.md) 替换或删除，不要在声明里把版权说成自己的。
 9. 遇到含糊需求：优先查 `HANDOVER.md` 的「已知坑」和「CONFIG 速查」，里面记录了几乎所有历史踩坑。
 10. **字体已子集化**（2026-12-19 性能瘦身）：`assets/fonts/` 里两个中文字体只保留了页面当前用到的字符。改文案后若出现**方框缺字**，用 `pyftsubset` 按新字符重新生成子集（命令见 `HANDOVER.md` §16）。
-11. **照片大卡片是懒烘焙的**（`cardQueue` / `paintCardFor` / `ensureCard`）：不要在 `addPhoto()` 里同步 `paintCard`，也不要给 `paintCard` 加 `ctx.filter`（会退回 CPU，一次卡 300ms）。挂饰只用 `thumb`，`card` 由定时泵每 80ms 烘一张，打开大图/照片墙时会兜底同步画。
+11. **照片大卡片在 `addPhoto()` 里同步烘焙**（v40 起恢复 v37 行为：缩略图 256 + 大卡片 720×620，含 `ctx.filter`）；`#start-screen` 已用 CSS 永久隐藏（旧开始界面不再出现）；树粒子**保留微漂浮**（BOSS 要求「树不能静止」）。若有人反馈"树会移动"，先区分是微漂浮、摄像头手势旋转还是其他来源，不要直接删效果。
 
 ## 5. 参考与致谢
 
